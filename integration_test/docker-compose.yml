@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  kafka:
+    image: docker.io/apache/kafka:3.9.0
+    container_name: kafka-auth-test
+    environment:
+      # Use KRaft
+      - KAFKA_NODE_ID=1
+      - KAFKA_PROCESS_ROLES=broker,controller
+      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
+      - KAFKA_LISTENERS=CONTROLLER://:9093,CLIENT://:9092
+      - KAFKA_ADVERTISED_LISTENERS=CLIENT://127.0.0.1:9092
+      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:SSL,CLIENT:SSL
+      - KAFKA_INTER_BROKER_LISTENER_NAME=CLIENT
+      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      
+      # SSL settings
+      - KAFKA_SSL_KEYSTORE_TYPE=PEM
+      - KAFKA_SSL_KEYSTORE_LOCATION=/certs/broker.keystore.pem
+      - KAFKA_SSL_TRUSTSTORE_TYPE=PEM
+      - KAFKA_SSL_TRUSTSTORE_LOCATION=/certs/ca.crt
+      - KAFKA_SSL_CLIENT_AUTH=required
+      - KAFKA_SSL_PRINCIPAL_MAPPING_RULES=RULE:^CN=(.*?)(?:,.*)?$$/$$1/
+      
+      # Authorizer settings
+      - KAFKA_AUTHORIZER_CLASS_NAME=io.github.rmrustem.kafka.authorizer.PatternAuthorizer
+      - KAFKA_SUPER_USERS=User:kafka
+      - KAFKA_OPTS=-Djava.security.auth.login.config=/dev/null
+      
+      # Single node offsets
+      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+
+    volumes:
+      - ./certs:/certs:ro
+      - ../target/kafka-pattern-authorizer-1.0-SNAPSHOT.jar:/opt/kafka/libs/kafka-pattern-authorizer-1.0-SNAPSHOT.jar:ro
+    ports:
+      - "9092:9092"
